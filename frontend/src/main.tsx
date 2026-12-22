@@ -1,4 +1,5 @@
 import '@fontsource-variable/geist'
+import '@fontsource-variable/jetbrains-mono'
 import '@once-ui-system/core/css/styles.css'
 import '@once-ui-system/core/css/tokens.css'
 import './index.css'

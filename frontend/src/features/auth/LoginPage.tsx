@@ -1,4 +1,4 @@
-import { Button, Column, Feedback, Heading, IconButton, Input, Logo, Row, Text } from '@once-ui-system/core'
+import { Background, Button, Column, Feedback, Heading, IconButton, Input, Logo, Row, Text } from '@once-ui-system/core'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, type Location } from 'react-router-dom'
 import { LanguageSwitcher } from '../../i18n/LanguageSwitcher'
@@ -55,7 +55,8 @@ export function LoginPage() {
   const expired = state.status === 'signedOut' && state.expired
 
   return (
-    <Column as="main" fillWidth minHeight="100dvh" center padding="16">
+    <Column as="main" fillWidth minHeight="100dvh" center padding="16" position="relative">
+      <Background position="absolute" fill grid={{ display: true, width: '3rem', height: '3rem', color: 'neutral-alpha-weak' }} />
       <Column
         as="form"
         onSubmit={handleSubmit}
@@ -63,16 +64,20 @@ export function LoginPage() {
         maxWidth="100%"
         background="surface"
         border
-        radius="l"
+        borderTop="brand-strong"
+        position="relative"
         padding="32"
         gap="24"
       >
         <Column gap="16">
-          <Row fillWidth horizontal="between" vertical="center" gap="8">
-            <Logo text="DevOps Monitor" monogram size="m" />
+          <Row fillWidth horizontal="between" vertical="center" gap="8" wrap>
+            <Logo text="DevOps Monitor" icon="/favicon.svg" size="s" />
             <LanguageSwitcher />
           </Row>
-          <Heading as="h1" textVariant="heading-strong-l">
+          <Text variant="body-default-m" onBackground="neutral-medium">
+            {t.login.tagline}
+          </Text>
+          <Heading as="h1" textVariant="heading-strong-m">
             {t.login.title}
           </Heading>
         </Column>

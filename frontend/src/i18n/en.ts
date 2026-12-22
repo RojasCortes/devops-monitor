@@ -33,6 +33,7 @@ export const en = {
   roles: { ADMIN: 'Administrator', VIEWER: 'Viewer' },
 
   login: {
+    tagline: 'Know it is down before your users do.',
     title: 'Sign in',
     email: 'Email',
     password: 'Password',
@@ -79,6 +80,13 @@ export const en = {
     STATUS: (code: number | null) => `It answered with status ${code}`,
     BLOCKED: () => 'It points to an internal address, which is not allowed',
   } satisfies Record<string, (code: number | null) => string>,
+
+  health: {
+    label: 'State of the services',
+    up: 'All services available',
+    down: (count: number) => (count === 1 ? '1 service down' : `${count} services down`),
+    unknown: 'No data',
+  },
 
   services: {
     new: 'New service',

@@ -19,9 +19,9 @@ Watches websites, APIs and servers, opens an incident when one stops answering, 
 |---|---|---|
 | ![Uptime and response time of a service](docs/images/service.png) | ![Pipelines with their stages](docs/images/pipelines.png) | ![Dashboard on a phone, in Spanish](docs/images/phone.png) |
 
-| Services, dark theme | Grafana |
+| Services, light theme | Grafana |
 |---|---|
-| ![Services in the dark theme](docs/images/dark.png) | ![Grafana dashboard of the platform](docs/images/grafana.png) |
+| ![Services in the light theme](docs/images/light.png) | ![Grafana dashboard of the platform](docs/images/grafana.png) |
 
 ## Stack
 
@@ -175,7 +175,7 @@ The last one starts the whole platform with its own data and random secrets, che
 - **Webhook addresses are secrets**, so the API never returns them whole.
 - **Short-lived signed tokens, current permissions.** Tokens last 8 hours and only identify the user. Role and access are read from the database on every request.
 - **Errors follow RFC 9457** (`application/problem+json`), in the language of the person.
-- **One design system.** Once UI provides the layout, forms, charts and themes. Two animated controls come from React Bits, in its plain CSS version, so there is no second styling system.
+- **One design system.** Once UI provides the layout, forms, charts and themes. Two animated controls come from React Bits, in its plain CSS version, so there is no second styling system. It starts in the dark theme, because a monitor stays open all day, and every page shows whether a service is down.
 
 ### Known limitations
 

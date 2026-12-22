@@ -1,8 +1,8 @@
 :root {
-  --font-heading: 'Geist Variable', sans-serif;
+  --font-heading: 'JetBrains Mono Variable', monospace;
   --font-body: 'Geist Variable', sans-serif;
-  --font-label: 'Geist Variable', sans-serif;
-  --font-code: ui-monospace, monospace;
+  --font-label: 'JetBrains Mono Variable', monospace;
+  --font-code: 'JetBrains Mono Variable', monospace;
 }
 
 body {

@@ -35,6 +35,7 @@ export const es: Messages = {
   roles: { ADMIN: 'Administrador', VIEWER: 'Lector' },
 
   login: {
+    tagline: 'Entérate de la caída antes que tus usuarios.',
     title: 'Iniciar sesión',
     email: 'Correo electrónico',
     password: 'Contraseña',
@@ -80,6 +81,13 @@ export const es: Messages = {
     TLS: () => 'Su certificado no es válido',
     STATUS: (code) => `Respondió con el estado ${code}`,
     BLOCKED: () => 'Apunta a una dirección interna, que no está permitida',
+  },
+
+  health: {
+    label: 'Estado de los servicios',
+    up: 'Todos los servicios disponibles',
+    down: (count) => (count === 1 ? '1 servicio caído' : `${count} servicios caídos`),
+    unknown: 'Sin datos',
   },
 
   services: {

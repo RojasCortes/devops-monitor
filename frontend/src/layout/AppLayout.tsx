@@ -18,6 +18,7 @@ import {
   Spinner,
   Text,
   ThemeSwitcher,
+  useSidebar,
   type IconName,
 } from '@once-ui-system/core'
 import { Suspense } from 'react'
@@ -26,6 +27,7 @@ import { useAuth } from '../features/auth/useAuth'
 import { LanguageSwitcher } from '../i18n/LanguageSwitcher'
 import { useI18n } from '../i18n/useI18n'
 import { initials } from '../lib/format'
+import { HealthLine } from './HealthLine'
 
 type NavLink = { path: string; label: string; icon: IconName }
 
@@ -47,19 +49,11 @@ export function AppLayout() {
   ]
 
   return (
-    <SidebarProvider persist="devops-monitor">
+    <SidebarProvider persist="devops-monitor-rail" defaultCollapsed>
       <SkipLink href="#main" label={t.nav.skipToContent} />
-      <Row fillWidth height="100dvh" padding="8" gap="8">
-        <Sidebar aria-label="DevOps Monitor">
-          <SidebarHeader>
-            <Row fillWidth vertical="center" horizontal="between" gap="8" paddingLeft="8">
-              <Logo text="DevOps Monitor" monogram size="s" href="/dashboard" />
-              {/* On a phone the drawer has its own close button. */}
-              <Row s={{ hide: true }}>
-                <SidebarTrigger icon="sidebar" />
-              </Row>
-            </Row>
-          </SidebarHeader>
+      <Row fillWidth height="100dvh">
+        <Sidebar aria-label="DevOps Monitor" expandOnHover borderRight="neutral-alpha-medium">
+          <Brand />
           <SidebarContent>
             <Nav tone="brand" aria-label={t.nav.main}>
               {links.map(({ path, label, icon }) => (
@@ -105,16 +99,13 @@ export function AppLayout() {
           minWidth={0}
           overflowY="auto"
           horizontal="center"
-          background="surface"
-          border
-          radius="l"
+          background="page"
         >
-          <Row fillWidth vertical="center" horizontal="between" paddingX="16" paddingY="8">
-            {/* Opens the sidebar drawer on a phone. */}
-            <Row>
-              <Row hide s={{ hide: false }}>
-                <SidebarTrigger />
-              </Row>
+          <Row fillWidth vertical="center" horizontal="between" gap="8" paddingX="24" paddingY="8" marginBottom="16" borderBottom="neutral-alpha-medium" s={{ paddingX: '16' }}>
+            {/* Folds the sidebar, or opens its drawer on a phone. */}
+            <Row gap="8" vertical="center">
+              <SidebarTrigger />
+              <HealthLine />
             </Row>
             <Row gap="8" vertical="center">
               <LanguageSwitcher />
@@ -129,5 +120,18 @@ export function AppLayout() {
         </Column>
       </Row>
     </SidebarProvider>
+  )
+}
+
+/** Folded, there is only room for the symbol. */
+function Brand() {
+  const { collapsed, mobile } = useSidebar()
+  const folded = collapsed && !mobile
+  return (
+    <SidebarHeader>
+      <Row vertical="center" paddingLeft="4">
+        <Logo text={folded ? undefined : 'DevOps Monitor'} alt="DevOps Monitor" icon="/favicon.svg" size="s" href="/dashboard" />
+      </Row>
+    </SidebarHeader>
   )
 }
