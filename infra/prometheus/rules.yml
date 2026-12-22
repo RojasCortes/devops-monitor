@@ -1,0 +1,30 @@
+# The application warns about the services it watches. These rules watch the application itself.
+groups:
+  - name: monitor
+    rules:
+      - alert: MonitorProcessDown
+        expr: up{job="monitor"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The {{ $labels.process }} process does not answer
+
+      - alert: ChecksDelayed
+        expr: monitor_check_delay_seconds > 60
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The checks are {{ $value | humanizeDuration }} late, so an outage could go unnoticed
+
+      - alert: AlertsNotDelivered
+        expr: increase(monitor_alert_deliveries_total{result="failed"}[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: Some alerts could not be sent to their channel
+
+      - alert: ApiErrors
+        expr: sum(rate(monitor_http_request_duration_seconds_count{status=~"5.."}[5m])) / sum(rate(monitor_http_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the API requests fail"

@@ -1,0 +1,29 @@
+# Render Blueprint for the public demo: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: devops-monitor
+    runtime: docker
+    plan: free
+    # Deploys only what has passed the tests in GitHub Actions.
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    envVars:
+      # From the database provider: postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # The secret of the GitHub webhook, if there is one: Settings, Webhooks.
+      - key: GITHUB_WEBHOOK_SECRET
+        generateValue: true
+      # Render's proxy adds the visitor's address, which the sign-in limit uses.
+      - key: PROXY_HOPS
+        value: "1"
+      # Every start deletes the data and creates the sample data again.
+      - key: DEMO_ENABLED
+        value: "true"
+      # Public by design: visitors sign in with it.
+      - key: DEMO_PASSWORD
+        value: monitor-demo
+      - key: VITE_DEMO_PASSWORD
+        value: monitor-demo

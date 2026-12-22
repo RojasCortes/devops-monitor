@@ -1,0 +1,145 @@
+name: devops-monitor
+
+# For development, only the database:  docker compose up -d
+# The whole platform:                  docker compose --profile app up -d --build
+
+x-app: &app
+  profiles: [app]
+  image: devops-monitor
+  restart: unless-stopped
+  env_file: ${ENV_FILE:-.env}
+  networks: [internal, outside]
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 60s
+    start_interval: 1s
+
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  PORT: 3001
+  METRICS_PORT: 9464
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Copy .env.example to .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env}
+    ports:
+      # Bound to localhost so the database is not reachable from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal, outside]
+
+  # Runs the checks and sends the alerts. It starts first and prepares the database.
+  worker:
+    <<: *app
+    build:
+      context: .
+      args:
+        VITE_DEMO_PASSWORD: ${VITE_DEMO_PASSWORD:-}
+    environment:
+      <<: *app-environment
+      CHECKS_ENABLED: "true"
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Answers the requests and serves the web client. It is the same image.
+  api:
+    <<: *app
+    environment:
+      <<: *app-environment
+      CHECKS_ENABLED: "false"
+      # Nginx adds the visitor's address, which the sign-in limit uses.
+      PROXY_HOPS: 1
+    depends_on:
+      worker: { condition: service_healthy }
+
+  nginx:
+    profiles: [app]
+    image: nginx:1.30.9-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    volumes:
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [internal, outside]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+    depends_on:
+      api: { condition: service_healthy }
+      grafana: { condition: service_healthy }
+
+  prometheus:
+    profiles: [app]
+    image: prom/prometheus:v3.13.7
+    restart: unless-stopped
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=15d]
+    volumes:
+      - ./infra/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+  grafana:
+    profiles: [app]
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_USERS_DEFAULT_THEME: system
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/devops-monitor.json
+      # Nothing here needs to leave the server.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+      start_interval: 1s
+    depends_on:
+      prometheus: { condition: service_healthy }
+
+networks:
+  # Prometheus and Grafana only live here, with no way out to the internet.
+  internal:
+    internal: true
+  outside:
+
+volumes:
+  db-data:
+  prometheus-data:
+  grafana-data:

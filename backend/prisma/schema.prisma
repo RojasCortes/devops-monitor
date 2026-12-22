@@ -1,0 +1,270 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // Without it, Prisma guesses the extension from a tsconfig.json that may not be there yet.
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  VIEWER
+
+  @@map("role")
+}
+
+enum ServiceStatus {
+  UNKNOWN
+  UP
+  DOWN
+
+  @@map("service_status")
+}
+
+enum CheckError {
+  TIMEOUT
+  DNS
+  CONNECTION
+  TLS
+  STATUS
+  BLOCKED
+
+  @@map("check_error")
+}
+
+/// Shared by pipelines, their stages and deployments.
+enum RunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELED
+
+  @@map("run_status")
+}
+
+enum ChannelType {
+  SLACK
+  DISCORD
+  WEBHOOK
+
+  @@map("channel_type")
+}
+
+enum AlertEvent {
+  DOWN
+  RECOVERED
+  TEST
+
+  @@map("alert_event")
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("delivery_status")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(80)
+  /// Always lowercase.
+  email        String   @unique @db.VarChar(254)
+  passwordHash String   @map("password_hash")
+  role         Role     @default(VIEWER)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("users")
+}
+
+model Service {
+  id               Int           @id @default(autoincrement())
+  name             String        @unique @db.VarChar(80)
+  description      String        @default("") @db.VarChar(300)
+  /// http://, https:// or tcp://host:port
+  url              String        @db.VarChar(500)
+  environment      String        @default("Production") @db.VarChar(40)
+  /// GitHub repository as "owner/name", in lowercase.
+  repository       String?       @db.VarChar(140)
+  intervalSeconds  Int           @default(60) @map("interval_seconds")
+  timeoutSeconds   Int           @default(10) @map("timeout_seconds")
+  /// Consecutive failures before the service counts as down.
+  failureThreshold Int           @default(2) @map("failure_threshold")
+  /// Null accepts any 2xx or 3xx.
+  expectedStatus   Int?          @map("expected_status")
+  enabled          Boolean       @default(true)
+  status           ServiceStatus @default(UNKNOWN)
+  failures         Int           @default(0)
+  /// The first of the current consecutive failures.
+  failingSince     DateTime?     @map("failing_since") @db.Timestamptz(3)
+  lastCheckAt      DateTime?     @map("last_check_at") @db.Timestamptz(3)
+  lastResponseMs   Int?          @map("last_response_ms")
+  nextCheckAt      DateTime      @default(now()) @map("next_check_at") @db.Timestamptz(3)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  checks      Check[]
+  days        ServiceDay[]
+  incidents   Incident[]
+  deployments Deployment[]
+
+  @@index([enabled, nextCheckAt])
+  @@index([repository])
+  @@map("services")
+}
+
+model Check {
+  id         Int         @id @default(autoincrement())
+  serviceId  Int         @map("service_id")
+  at         DateTime    @db.Timestamptz(3)
+  ok         Boolean
+  responseMs Int         @map("response_ms")
+  statusCode Int?        @map("status_code")
+  error      CheckError?
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, at])
+  @@index([at])
+  @@map("checks")
+}
+
+/// Totals of a UTC day. They outlive the single checks.
+model ServiceDay {
+  serviceId       Int      @map("service_id")
+  day             DateTime @db.Date
+  checks          Int
+  failures        Int
+  /// Sum over the successful checks.
+  totalResponseMs BigInt   @map("total_response_ms")
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, day])
+  @@map("service_days")
+}
+
+model Incident {
+  id         Int        @id @default(autoincrement())
+  serviceId  Int        @map("service_id")
+  startedAt  DateTime   @map("started_at") @db.Timestamptz(3)
+  resolvedAt DateTime?  @map("resolved_at") @db.Timestamptz(3)
+  error      CheckError
+  statusCode Int?       @map("status_code")
+  /// What people found out about it.
+  note       String     @default("") @db.VarChar(1000)
+
+  service       Service        @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([serviceId, startedAt])
+  @@index([startedAt])
+  @@map("incidents")
+}
+
+model Deployment {
+  id          Int       @id @default(autoincrement())
+  serviceId   Int       @map("service_id")
+  /// GitHub's id. Null when a person recorded it.
+  externalId  String?   @map("external_id") @db.VarChar(40)
+  version     String    @db.VarChar(80)
+  status      RunStatus
+  author      String    @db.VarChar(80)
+  url         String?   @db.VarChar(500)
+  startedAt   DateTime  @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([externalId, serviceId])
+  @@index([serviceId, startedAt])
+  @@index([startedAt])
+  @@map("deployments")
+}
+
+model Pipeline {
+  id         Int       @id @default(autoincrement())
+  /// GitHub's run id.
+  externalId String    @unique @map("external_id") @db.VarChar(40)
+  attempt    Int       @default(1)
+  repository String    @db.VarChar(140)
+  name       String    @db.VarChar(120)
+  branch     String    @db.VarChar(255)
+  commit     String    @db.VarChar(40)
+  title      String    @default("") @db.VarChar(200)
+  author     String    @default("") @db.VarChar(80)
+  url        String?   @db.VarChar(500)
+  status     RunStatus
+  startedAt  DateTime  @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  stages PipelineStage[]
+
+  @@index([repository, startedAt])
+  @@index([startedAt])
+  @@map("pipelines")
+}
+
+model PipelineStage {
+  pipelineId Int       @map("pipeline_id")
+  /// GitHub's job id.
+  externalId String    @map("external_id") @db.VarChar(40)
+  name       String    @db.VarChar(120)
+  status     RunStatus
+  startedAt  DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+
+  @@id([pipelineId, externalId])
+  @@map("pipeline_stages")
+}
+
+model Channel {
+  id        Int         @id @default(autoincrement())
+  name      String      @db.VarChar(80)
+  type      ChannelType
+  /// Whoever knows it can post to the channel, so the API never returns it whole.
+  url       String      @db.VarChar(500)
+  enabled   Boolean     @default(true)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  notifications Notification[]
+
+  @@map("channels")
+}
+
+/// Written in the same transaction as the change it reports, and sent afterwards.
+model Notification {
+  id            Int            @id @default(autoincrement())
+  channelId     Int?           @map("channel_id")
+  /// Kept for when the channel is deleted.
+  channelName   String         @map("channel_name") @db.VarChar(80)
+  incidentId    Int?           @map("incident_id")
+  event         AlertEvent
+  status        DeliveryStatus @default(PENDING)
+  attempts      Int            @default(0)
+  nextAttemptAt DateTime       @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  error         String?        @db.VarChar(200)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt        DateTime?      @map("sent_at") @db.Timestamptz(3)
+
+  channel  Channel?  @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  incident Incident? @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+/// Marks a database filled by the demo mode, which may be emptied again.
+model DemoData {
+  seededAt DateTime @id @default(now()) @map("seeded_at") @db.Timestamptz(3)
+
+  @@map("demo_data")
+}

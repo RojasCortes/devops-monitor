@@ -1,0 +1,11 @@
+:root {
+  --font-heading: 'Geist Variable', sans-serif;
+  --font-body: 'Geist Variable', sans-serif;
+  --font-label: 'Geist Variable', sans-serif;
+  --font-code: ui-monospace, monospace;
+}
+
+body {
+  margin: 0;
+  background: var(--page-background);
+}
